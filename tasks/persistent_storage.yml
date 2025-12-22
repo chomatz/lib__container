@@ -50,21 +50,27 @@
       block:
 
         # can't get this section to work so it is bypassed
-        - name: set persistent storage permissions
+        - name: "set persistent storage permissions (root:root)"
           ansible.builtin.file:
-            path: "{{ item.dir }}"
+            path: "{{ system_user.home }}/{{ pod_base }}/{{ item.path }}"
             state: directory
-            owner: "{{ item.uid }}"
-            group: "{{ item.gid }}"
+            owner: 0
+            group: 0
           become_method: containers.podman.podman_unshare
           become: true
-          loop:
-            - dir: "{{ system_user.home }}/pod/certificate"
-              uid: 0
-              gid: 0
-            - dir: "{{ system_user.home }}/pod/nginx/site_config"
-              uid: "{{ nginx_uid.stdout|trim }}"
-              gid: "{{ nginx_gid.stdout|trim }}"
+          loop: "{{ pv_root }}"
+          when: false
+
+        # can't get this section to work so it is bypassed
+        - name: "set persistent storage permissions ({{ image.user }}:{{ image.group }})"
+          ansible.builtin.file:
+            path: "{{ system_user.home }}/{{ pod_base }}/{{ item.path }}"
+            state: directory
+            owner: "{{ image_id.results.0.stdout | trim }}"
+            group: "{{ image_id.results.1.stdout | trim }}"
+          become_method: containers.podman.podman_unshare
+          become: true
+          loop: "{{ pv_nonroot }}"
           when: false
 
         # this is the alternative work-around (root)
