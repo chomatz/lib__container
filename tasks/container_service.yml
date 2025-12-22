@@ -1,0 +1,60 @@
+---
+
+- name: ensure tasks run only on selected os releases
+  block:
+
+    - name: "ensure tasks run as {{ system_user.name }}"
+      block:
+
+        - name: stop service for nginx proxy
+          ansible.builtin.systemd:
+            name: container-pub_nginx_proxy
+            scope: user
+            daemon_reload: true
+            state: stopped
+            enabled: true
+          register: container_service
+          failed_when:
+            - container_service is failed
+            - "'Could not find the requested service' not in container_service.msg"
+
+        - name: spawn nginx proxy container
+          containers.podman.podman_container:
+            name: pub_nginx_proxy
+            image: "{{ nginx_image }}"
+            state: stopped
+            rm: true
+            expose:
+              - "80/tcp"
+              - "443/tcp"
+            volume:
+              - "{{ system_user.home }}/pod/nginx/site_config:/etc/nginx/conf.d:Z"
+              - "{{ system_user.home }}/pod/certificate:/etc/ssl:Z"
+            pod: proxy_pod
+            generate_systemd:
+              path: "~/.config/systemd/user/"
+              new: true
+              restart_policy: always
+
+#        - name: create systemd unit for nginx proxy
+#          containers.podman.podman_generate_systemd:
+#            name: pub_nginx_proxy
+#            dest: "~/.config/systemd/user/"
+
+        - name: start service for nginx proxy
+          ansible.builtin.systemd:
+            name: container-pub_nginx_proxy
+            scope: user
+            daemon_reload: true
+            state: started
+            enabled: true
+
+      vars:
+        ansible_ssh_user: "{{ system_user.name }}"
+        ansible_become: false
+
+  when: >
+    ansible_distribution == "RedHat" or
+    ansible_distribution == "Rocky"
+
+...

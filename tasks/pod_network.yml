@@ -1,0 +1,29 @@
+---
+
+- name: ensure tasks run only on selected os releases
+  block:
+
+    - name: "ensure tasks run as {{ system_user.name }}"
+      block:
+
+        - name: provision proxy network
+          containers.podman.podman_network:
+            name: proxy_network
+            state: present
+
+        - name: provision proxy pod
+          containers.podman.podman_pod:
+            name: proxy_pod
+            network: proxy_network
+            publish: "8443:443/tcp"
+            state: started
+
+      vars:
+        ansible_ssh_user: "{{ system_user.name }}"
+        ansible_become: false
+
+  when: >
+    ansible_distribution == "RedHat" or
+    ansible_distribution == "Rocky"
+
+...
