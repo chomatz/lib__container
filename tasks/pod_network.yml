@@ -6,16 +6,16 @@
     - name: "ensure tasks run as {{ system_user.name }}"
       block:
 
-        - name: provision proxy network
+        - name: "provision network - {{ network.name }}"
           containers.podman.podman_network:
-            name: proxy_network
+            name: "{{ network.name }}"
             state: present
 
-        - name: provision proxy pod
+        - name: "provision pod - {{ pod.name }}"
           containers.podman.podman_pod:
-            name: proxy_pod
-            network: proxy_network
-            publish: "8443:443/tcp"
+            name: "{{ pod.name }}"
+            network: "{{ network.name }}"
+            publish: "{{ pod.port }}"
             state: started
 
       vars:
