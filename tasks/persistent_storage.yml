@@ -35,14 +35,27 @@
         ansible_ssh_user: "{{ system_user.name }}"
         ansible_become: false
 
-    - name: create persistent storage
+    - name: create persistent storage - root
       ansible.builtin.file:
         path: "{{ system_user.home }}/{{ pod_base }}/{{ item.path }}"
         state: directory
         owner: "{{ system_user.name }}"
         group: "{{ system_user.name }}"
         recurse: true
-      loop: "{{ pv_root + pv_nonroot }}"
+      when: pv_root is defined
+      loop: "{{ pv_root }}"
+      loop_control:
+        label: "{{ system_user.home }}/{{ pod_base }}/{{ item.path }}"
+
+    - name: create persistent storage - non-root
+      ansible.builtin.file:
+        path: "{{ system_user.home }}/{{ pod_base }}/{{ item.path }}"
+        state: directory
+        owner: "{{ system_user.name }}"
+        group: "{{ system_user.name }}"
+        recurse: true
+      when: pv_nonroot is defined
+      loop: "{{ pv_nonroot }}"
       loop_control:
         label: "{{ system_user.home }}/{{ pod_base }}/{{ item.path }}"
 
@@ -77,6 +90,7 @@
         - name: "set persistent storage permissions (root:root)"
           ansible.builtin.shell:
             cmd: "podman unshare chown -R 0:0 {{ system_user.home }}/{{ pod_base }}/{{ item.path }}"
+          when: pv_root is defined
           loop: "{{ pv_root }}"
           loop_control:
             label: "{{ system_user.home }}/{{ pod_base }}/{{ item.path }}"
@@ -85,6 +99,7 @@
         - name: "set persistent storage permissions ({{ image.user }}:{{ image.group }})"
           ansible.builtin.shell:
             cmd: "podman unshare chown -R {{ image_id.results.0.stdout | trim }}:{{ image_id.results.1.stdout | trim }} {{ system_user.home }}/{{ pod_base }}/{{ item.path }}"
+          when: pv_nonroot is defined
           loop: "{{ pv_nonroot }}"
           loop_control:
             label: "{{ system_user.home }}/{{ pod_base }}/{{ item.path }}"
