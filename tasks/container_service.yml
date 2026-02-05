@@ -6,48 +6,97 @@
     - name: "ensure tasks run as {{ system_user.name }}"
       block:
 
-        - name: stop service for nginx proxy
+        - name: "stop service container-{{ container.name }}"
           ansible.builtin.systemd:
-            name: container-pub_nginx_proxy
+            name: "container-{{ container.name }}"
             scope: user
             daemon_reload: true
             state: stopped
-            enabled: true
+            enabled: "{{ container.autostart }}"
           register: container_service
           failed_when:
             - container_service is failed
             - "'Could not find the requested service' not in container_service.msg"
 
-        - name: spawn nginx proxy container
+        - name: "provision service container-{{ container.name }}"
           containers.podman.podman_container:
-            name: pub_nginx_proxy
-            image: "{{ nginx_image }}"
+            name: "{{ container.name }}"
+            image: "{{ image.url }}"
             state: stopped
             rm: true
-            expose:
-              - "80/tcp"
-              - "443/tcp"
-            volume:
-              - "{{ system_user.home }}/pod/nginx/site_config:/etc/nginx/conf.d:Z"
-              - "{{ system_user.home }}/pod/certificate:/etc/ssl:Z"
-            pod: proxy_pod
+            expose: "{{ container.expose }}"
+            volume: "{{ mount }}"
+            pod: "{{ pod.name }}"
             generate_systemd:
               path: "~/.config/systemd/user/"
               new: true
-              restart_policy: always
+              restart_policy: "{{ container.keepalive }}"
+          when:
+            - container.command is undefined
+            - container.entrypoint is undefined
 
-#        - name: create systemd unit for nginx proxy
-#          containers.podman.podman_generate_systemd:
-#            name: pub_nginx_proxy
-#            dest: "~/.config/systemd/user/"
+        - name: "provision service container-{{ container.name }}"
+          containers.podman.podman_container:
+            name: "{{ container.name }}"
+            image: "{{ image.url }}"
+            state: stopped
+            rm: true
+            expose: "{{ container.expose }}"
+            volume: "{{ mount }}"
+            pod: "{{ pod.name }}"
+            command: "{{ container.command }}"
+            generate_systemd:
+              path: "~/.config/systemd/user/"
+              new: true
+              restart_policy: "{{ container.keepalive }}"
+          when:
+            - container.command is defined
+            - container.entrypoint is undefined
 
-        - name: start service for nginx proxy
+        - name: "provision service container-{{ container.name }}"
+          containers.podman.podman_container:
+            name: "{{ container.name }}"
+            image: "{{ image.url }}"
+            state: stopped
+            rm: true
+            expose: "{{ container.expose }}"
+            volume: "{{ mount }}"
+            pod: "{{ pod.name }}"
+            entrypoint: "{{ container.entrypoint }}"
+            generate_systemd:
+              path: "~/.config/systemd/user/"
+              new: true
+              restart_policy: "{{ container.keepalive }}"
+          when:
+            - container.command is undefined
+            - container.entrypoint is defined
+
+        - name: "provision service container-{{ container.name }}"
+          containers.podman.podman_container:
+            name: "{{ container.name }}"
+            image: "{{ image.url }}"
+            state: stopped
+            rm: true
+            expose: "{{ container.expose }}"
+            volume: "{{ mount }}"
+            pod: "{{ pod.name }}"
+            entrypoint: "{{ container.entrypoint }}"
+            command: "{{ container.command }}"
+            generate_systemd:
+              path: "~/.config/systemd/user/"
+              new: true
+              restart_policy: "{{ container.keepalive }}"
+          when:
+            - container.command is defined
+            - container.entrypoint is defined
+
+        - name: "start service for container-{{ container.name }}"
           ansible.builtin.systemd:
-            name: container-pub_nginx_proxy
+            name: "container-{{ container.name }}"
             scope: user
             daemon_reload: true
             state: started
-            enabled: true
+            enabled: "{{ container.autostart }}"
 
       vars:
         ansible_ssh_user: "{{ system_user.name }}"
