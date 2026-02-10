@@ -1,0 +1,12 @@
+---
+
+- name: assemble mountpoint string(s)
+  ansible.builtin.set_fact:
+    mountpoints: '{{ mountpoints + [ pod_base + "/" + volume.path + ":" + volume.mount + ":Z" ] }}'
+
+- name: show mountpoints
+  ansible.builtin.debug:
+    var: mountpoints
+    verbosity: 1
+
+...
