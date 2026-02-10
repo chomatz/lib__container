@@ -3,110 +3,14 @@
 - name: ensure tasks run only on selected os releases
   block:
 
-    - name: "ensure tasks run as {{ system_user.name }}"
-      block:
-
-        - name: "fetch user and group ids from {{ image.url }}"
-          containers.podman.podman_container:
-            name: "delete_me"
-            image: "{{ image.url }}"
-            #entrypoint: '["id", "-{{ item }}"]'
-            entrypoint: id
-            command: "-{{ item }}"
-            state: started
-            attach: stdout
-            user: "{{ image.user }}:{{ image.group }}"
-            rm: true
-          register: image_id
-          changed_when: false
-          loop:
-            - u
-            - g
-
-        - name: display fetched uid and gid
-          ansible.builtin.debug:
-            msg: "{{ item.stdout | trim }}"
-            verbosity: 1
-          loop: "{{ image_id.results }}"
-          loop_control:
-            label: "{{ item.stdout }}"
-
-      vars:
-        ansible_ssh_user: "{{ system_user.name }}"
-        ansible_become: false
-
-    - name: create persistent storage - root
-      ansible.builtin.file:
-        path: "{{ system_user.home }}/{{ pod_base }}/{{ item.path }}"
-        state: directory
-        owner: "{{ system_user.name }}"
-        group: "{{ system_user.name }}"
-        recurse: true
-      when: pv_root is defined
-      loop: "{{ pv_root }}"
+    - name: loop over container volumes
+      ansible.builtin.include_tasks:
+        file: loop__storage_setup.yml
+      loop: "{{ container.volumes }}"
       loop_control:
-        label: "{{ system_user.home }}/{{ pod_base }}/{{ item.path }}"
+        label: "{{ pod_base }}/{{ volume.path }}"
+        loop_var: volume
 
-    - name: create persistent storage - non-root
-      ansible.builtin.file:
-        path: "{{ system_user.home }}/{{ pod_base }}/{{ item.path }}"
-        state: directory
-        owner: "{{ system_user.name }}"
-        group: "{{ system_user.name }}"
-        recurse: true
-      when: pv_nonroot is defined
-      loop: "{{ pv_nonroot }}"
-      loop_control:
-        label: "{{ system_user.home }}/{{ pod_base }}/{{ item.path }}"
-
-    - name: "ensure tasks run as {{ system_user.name }}"
-      block:
-
-        # can't get this section to work so it is bypassed
-        - name: "set persistent storage permissions (root:root)"
-          ansible.builtin.file:
-            path: "{{ system_user.home }}/{{ pod_base }}/{{ item.path }}"
-            state: directory
-            owner: 0
-            group: 0
-          become_method: containers.podman.podman_unshare
-          become: true
-          loop: "{{ pv_root }}"
-          when: false
-
-        # can't get this section to work so it is bypassed
-        - name: "set persistent storage permissions ({{ image.user }}:{{ image.group }})"
-          ansible.builtin.file:
-            path: "{{ system_user.home }}/{{ pod_base }}/{{ item.path }}"
-            state: directory
-            owner: "{{ image_id.results.0.stdout | trim }}"
-            group: "{{ image_id.results.1.stdout | trim }}"
-          become_method: containers.podman.podman_unshare
-          become: true
-          loop: "{{ pv_nonroot }}"
-          when: false
-
-        # this is the alternative work-around (root)
-        - name: "set persistent storage permissions (root:root)"
-          ansible.builtin.shell:
-            cmd: "podman unshare chown -R 0:0 {{ system_user.home }}/{{ pod_base }}/{{ item.path }}"
-          when: pv_root is defined
-          loop: "{{ pv_root }}"
-          loop_control:
-            label: "{{ system_user.home }}/{{ pod_base }}/{{ item.path }}"
-
-        # this is the alternative work-around (non-root)
-        - name: "set persistent storage permissions ({{ image.user }}:{{ image.group }})"
-          ansible.builtin.shell:
-            cmd: "podman unshare chown -R {{ image_id.results.0.stdout | trim }}:{{ image_id.results.1.stdout | trim }} {{ system_user.home }}/{{ pod_base }}/{{ item.path }}"
-          when: pv_nonroot is defined
-          loop: "{{ pv_nonroot }}"
-          loop_control:
-            label: "{{ system_user.home }}/{{ pod_base }}/{{ item.path }}"
-
-      vars:
-        ansible_ssh_user: "{{ system_user.name }}"
-        ansible_become: false
   when: >
     ansible_distribution == "RedHat" or
     ansible_distribution == "Rocky"

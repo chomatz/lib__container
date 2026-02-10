@@ -3,23 +3,30 @@
 - name: ensure tasks run only on selected os releases
   block:
 
-    - name: "ensure tasks run as {{ system_user.name }}"
+    - name: "ensure tasks run as {{ podman.user }}"
       block:
 
-        - name: "provision network - {{ network.name }}"
+        - name: "provision network"
           containers.podman.podman_network:
-            name: "{{ network.name }}"
+            name: "{{ item.name }}"
             state: present
+          loop: "{{ networks }}"
+          loop_control:
+            label: "{{ item.name }}"
 
-        - name: "provision pod - {{ pod.name }}"
+        - name: "provision pod"
           containers.podman.podman_pod:
-            name: "{{ pod.name }}"
-            network: "{{ network.name }}"
-            publish: "{{ pod.port }}"
+            name: "{{ item.name }}"
+            add_host: "{{ item.host_map | default(omit) }}"
+            network: "{{ item.network }}"
+            publish: "{{ item.port_map | default(omit)}}"
             state: started
+          loop: "{{ pods }}"
+          loop_control:
+            label: "{{ item.name }}"
 
       vars:
-        ansible_ssh_user: "{{ system_user.name }}"
+        ansible_ssh_user: "{{ podman.user }}"
         ansible_become: false
 
   when: >

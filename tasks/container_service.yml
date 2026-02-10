@@ -3,7 +3,24 @@
 - name: ensure tasks run only on selected os releases
   block:
 
-    - name: "ensure tasks run as {{ system_user.name }}"
+    - name: ensure tasks run only when container.volumes is defined
+      block:
+
+        - name: initialize mountpoint list
+          ansible.builtin.set_fact:
+            mountpoints: []
+
+        - name: assemble container mountpoint(s)
+          ansible.builtin.include_tasks:
+            file: loop__mount_assembly.yml
+          loop: "{{ container.volumes }}"
+          loop_control:
+            label: "{{ pod_base }}/{{ volume.path }}"
+            loop_var: volume
+
+      when: container.volumes is defined
+
+    - name: "ensure tasks run as {{ podman.user }}"
       block:
 
         - name: "stop service container-{{ container.name }}"
@@ -21,74 +38,19 @@
         - name: "provision service container-{{ container.name }}"
           containers.podman.podman_container:
             name: "{{ container.name }}"
-            image: "{{ image.url }}"
+            image: "{{ container.image }}"
             state: stopped
             rm: true
-            expose: "{{ container.expose }}"
-            volume: "{{ mount }}"
+            env_file: "{{ container.env_conf | default(omit) }}"
+            expose: "{{ container.expose | default(omit) }}"
+            volume: "{{ mountpoints | default(omit) }}"
             pod: "{{ pod.name }}"
+            entrypoint: "{{ container.entrypoint | default(omit) }}"
+            command: "{{ container.command | default(omit) }}"
             generate_systemd:
               path: "~/.config/systemd/user/"
               new: true
               restart_policy: "{{ container.keepalive }}"
-          when:
-            - container.command is undefined
-            - container.entrypoint is undefined
-
-        - name: "provision service container-{{ container.name }}"
-          containers.podman.podman_container:
-            name: "{{ container.name }}"
-            image: "{{ image.url }}"
-            state: stopped
-            rm: true
-            expose: "{{ container.expose }}"
-            volume: "{{ mount }}"
-            pod: "{{ pod.name }}"
-            command: "{{ container.command }}"
-            generate_systemd:
-              path: "~/.config/systemd/user/"
-              new: true
-              restart_policy: "{{ container.keepalive }}"
-          when:
-            - container.command is defined
-            - container.entrypoint is undefined
-
-        - name: "provision service container-{{ container.name }}"
-          containers.podman.podman_container:
-            name: "{{ container.name }}"
-            image: "{{ image.url }}"
-            state: stopped
-            rm: true
-            expose: "{{ container.expose }}"
-            volume: "{{ mount }}"
-            pod: "{{ pod.name }}"
-            entrypoint: "{{ container.entrypoint }}"
-            generate_systemd:
-              path: "~/.config/systemd/user/"
-              new: true
-              restart_policy: "{{ container.keepalive }}"
-          when:
-            - container.command is undefined
-            - container.entrypoint is defined
-
-        - name: "provision service container-{{ container.name }}"
-          containers.podman.podman_container:
-            name: "{{ container.name }}"
-            image: "{{ image.url }}"
-            state: stopped
-            rm: true
-            expose: "{{ container.expose }}"
-            volume: "{{ mount }}"
-            pod: "{{ pod.name }}"
-            entrypoint: "{{ container.entrypoint }}"
-            command: "{{ container.command }}"
-            generate_systemd:
-              path: "~/.config/systemd/user/"
-              new: true
-              restart_policy: "{{ container.keepalive }}"
-          when:
-            - container.command is defined
-            - container.entrypoint is defined
 
         - name: "start service for container-{{ container.name }}"
           ansible.builtin.systemd:
@@ -99,7 +61,7 @@
             enabled: "{{ container.autostart }}"
 
       vars:
-        ansible_ssh_user: "{{ system_user.name }}"
+        ansible_ssh_user: "{{ podman.user }}"
         ansible_become: false
 
   when: >
