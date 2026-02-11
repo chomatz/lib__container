@@ -41,8 +41,8 @@
             image: "{{ container.image }}"
             state: stopped
             rm: true
-            env_file: "{{ container.env_conf | default(omit) }}"
             expose: "{{ container.expose | default(omit) }}"
+            env_file: "{{ container.env_conf | default(omit) }}"
             volume: "{{ mountpoints | default(omit) }}"
             pod: "{{ container.pod }}"
             entrypoint: "{{ container.entrypoint | default(omit) | string }}"
