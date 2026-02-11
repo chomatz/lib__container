@@ -11,6 +11,19 @@
         label: "{{ pod_base }}/{{ volume.path }}"
         loop_var: volume
 
+    - name: upload environment file(s)
+      ansible.builtin.copy:
+        dest: "{{ environment.file }}"
+        content: "{{ environment.data}}"
+        owner: "{{ podman.user }}"
+        group: "{{ podman.user }}"
+        mode: "0640"
+      loop: "{{ environments }}"
+      loop_control:
+        label: environment.file
+        loop_var: environment
+      when: environments is defined
+
   when: >
     ansible_distribution == "RedHat" or
     ansible_distribution == "Rocky"
