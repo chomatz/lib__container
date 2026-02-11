@@ -45,8 +45,8 @@
             expose: "{{ container.expose | default(omit) }}"
             volume: "{{ mountpoints | default(omit) }}"
             pod: "{{ container.pod }}"
-            entrypoint: "{{ container.entrypoint | default(omit) }}"
-            command: "{{ container.command | default(omit) }}"
+            entrypoint: "{{ container.entrypoint | default(omit) | string }}"
+            command: "{{ container.command | default(omit) | string }}"
             generate_systemd:
               path: "~/.config/systemd/user/"
               new: true
