@@ -44,7 +44,7 @@
             env_file: "{{ container.env_conf | default(omit) }}"
             expose: "{{ container.expose | default(omit) }}"
             volume: "{{ mountpoints | default(omit) }}"
-            pod: "{{ pod.name }}"
+            pod: "{{ container.pod }}"
             entrypoint: "{{ container.entrypoint | default(omit) }}"
             command: "{{ container.command | default(omit) }}"
             generate_systemd:
