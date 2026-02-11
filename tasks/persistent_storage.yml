@@ -10,6 +10,7 @@
       loop_control:
         label: "{{ pod_base }}/{{ volume.path }}"
         loop_var: volume
+      when: container.volumes is defined
 
     - name: upload environment file(s)
       ansible.builtin.copy:
