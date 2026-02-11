@@ -3,7 +3,7 @@
 - name: ensure tasks run only on selected os releases
   block:
 
-    - name: loop over container volumes
+    - name: loop over container volume(s)
       ansible.builtin.include_tasks:
         file: loop__storage_setup.yml
       loop: "{{ container.volumes }}"
