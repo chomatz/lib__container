@@ -8,22 +8,24 @@
 
         - name: "provision network"
           containers.podman.podman_network:
-            name: "{{ item.name }}"
+            name: "{{ network.name }}"
             state: present
           loop: "{{ networks }}"
           loop_control:
-            label: "{{ item.name }}"
+            label: "{{ network.name }}"
+            loop_var: network
 
         - name: "provision pod"
           containers.podman.podman_pod:
-            name: "{{ item.name }}"
-            add_host: "{{ item.host_map | default(omit) }}"
-            network: "{{ item.network }}"
-            publish: "{{ item.port_map | default(omit)}}"
+            name: "{{ pod.name }}"
+            add_host: "{{ pod.host_map | default(omit) }}"
+            network: "{{ pod.network }}"
+            publish: "{{ pod.port_map | default(omit)}}"
             state: started
           loop: "{{ pods }}"
           loop_control:
-            label: "{{ item.name }}"
+            label: "{{ pod.name }}"
+            loop_var: pod
 
       vars:
         ansible_ssh_user: "{{ podman.user }}"
