@@ -76,6 +76,9 @@
     - name: "set persistent storage permission(s) for {{ pod_base }}/{{ volume.path }}"
       ansible.builtin.shell:
         cmd: "podman unshare chown -R {{ image_uid.stdout | trim }}:{{ image_gid.stdout | trim }} {{ pod_base }}/{{ volume.path }}"
+      when:
+        - image_uid.stdout is defined
+        - image_gid.stdout is defined
 
   vars:
     ansible_ssh_user: "{{ podman.user }}"
