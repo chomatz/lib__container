@@ -3,41 +3,48 @@
 - name: "ensure tasks run as {{ podman.user }}"
   block:
 
-    - name: "fetch user id(s) from {{ container.image }}"
-      containers.podman.podman_container:
-        name: "delete_me"
-        image: "{{ container.image }}"
-        entrypoint: id
-        command: "-u"
-        state: started
-        attach: stdout
-        user: "{{ volume.user }}:{{ volume.group }}"
-        rm: true
-      register: image_uid
-      changed_when: false
+    - name: "ensure tasks run only when volume.user and volume.group are both defined"
+      block:
 
-    - name: display fetched uid(s)
-      ansible.builtin.debug:
-        msg: "{{ image_uid.stdout | trim }}"
-        verbosity: 1
+        - name: "fetch user id(s) from {{ container.image }}"
+          containers.podman.podman_container:
+            name: "delete_me"
+            image: "{{ container.image }}"
+            entrypoint: id
+            command: "-u"
+            state: started
+            attach: stdout
+            user: "{{ volume.user }}:{{ volume.group }}"
+            rm: true
+          register: image_uid
+          changed_when: false
 
-    - name: "fetch group id(s) from {{ container.image }}"
-      containers.podman.podman_container:
-        name: "delete_me"
-        image: "{{ container.image }}"
-        entrypoint: id
-        command: "-g"
-        state: started
-        attach: stdout
-        user: "{{ volume.user }}:{{ volume.group }}"
-        rm: true
-      register: image_gid
-      changed_when: false
+        - name: display fetched uid(s)
+          ansible.builtin.debug:
+            msg: "{{ image_uid.stdout | trim }}"
+            verbosity: 1
 
-    - name: display fetched gid(s)
-      ansible.builtin.debug:
-        msg: "{{ image_gid.stdout | trim }}"
-        verbosity: 1
+        - name: "fetch group id(s) from {{ container.image }}"
+          containers.podman.podman_container:
+            name: "delete_me"
+            image: "{{ container.image }}"
+            entrypoint: id
+            command: "-g"
+            state: started
+            attach: stdout
+            user: "{{ volume.user }}:{{ volume.group }}"
+            rm: true
+          register: image_gid
+          changed_when: false
+
+        - name: display fetched gid(s)
+          ansible.builtin.debug:
+            msg: "{{ image_gid.stdout | trim }}"
+            verbosity: 1
+
+      when:
+        - volume.user is defined
+        - volume.group is defined
 
   vars:
     ansible_ssh_user: "{{ podman.user }}"
