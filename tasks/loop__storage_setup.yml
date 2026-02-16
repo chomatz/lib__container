@@ -100,4 +100,5 @@
   vars:
     ansible_ssh_user: "{{ podman.user }}"
     ansible_become: false
+
 ...
