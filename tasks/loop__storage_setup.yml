@@ -57,7 +57,9 @@
     owner: "{{ podman.user }}"
     group: "{{ podman.user }}"
     recurse: true
-  when: volume.type == "relative"
+  when:
+    - volume.type == "relative"
+    - volume.isdir
 
 - name: "create persistent storage {{ volume.path }}"
   ansible.builtin.file:
@@ -66,7 +68,9 @@
     owner: "{{ podman.user }}"
     group: "{{ podman.user }}"
     recurse: true
-  when: volume.type == "absolute"
+  when:
+    - volume.type == "absolute"
+    - volume.isdir
 
 - name: "ensure tasks run as {{ podman.user }}"
   block:
