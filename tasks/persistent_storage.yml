@@ -3,15 +3,6 @@
 - name: ensure tasks run only on selected os releases
   block:
 
-    - name: loop over container volume(s)
-      ansible.builtin.include_tasks:
-        file: loop__storage_setup.yml
-      loop: "{{ container.volumes }}"
-      loop_control:
-        label: "{{ pod_base }}/{{ volume.path }}"
-        loop_var: volume
-      when: container.volumes is defined
-
     - name: create deployment directory
       ansible.builtin.file:
         path: "{{ pod_base }}"
@@ -34,6 +25,15 @@
         label: environment.file
         loop_var: environment
       when: environments is defined
+
+    - name: loop over container volume(s)
+      ansible.builtin.include_tasks:
+        file: loop__storage_setup.yml
+      loop: "{{ container.volumes }}"
+      loop_control:
+        label: "{{ pod_base }}/{{ volume.path }}"
+        loop_var: volume
+      when: container.volumes is defined
 
   when: >
     ansible_distribution == "RedHat" or
