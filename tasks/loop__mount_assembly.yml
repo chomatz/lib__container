@@ -1,0 +1,18 @@
+---
+
+- name: assemble mountpoint string(s)
+  ansible.builtin.set_fact:
+    mountpoints: '{{ mountpoints + [ pod_base + "/" + volume.path + ":" + volume.mount + ":Z" ] }}'
+  when: volume.type == "relative"
+
+- name: assemble mountpoint string(s)
+  ansible.builtin.set_fact:
+    mountpoints: '{{ mountpoints + [ volume.path + ":" + volume.mount + ":Z" ] }}'
+  when: volume.type == "absolute"
+
+- name: show mountpoints
+  ansible.builtin.debug:
+    var: mountpoints
+    verbosity: 1
+
+...

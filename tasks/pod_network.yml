@@ -1,0 +1,38 @@
+---
+
+- name: ensure tasks run only on selected os releases
+  block:
+
+    - name: "ensure tasks run as {{ podman.user }}"
+      block:
+
+        - name: "provision network"
+          containers.podman.podman_network:
+            name: "{{ network.name }}"
+            state: present
+          loop: "{{ networks }}"
+          loop_control:
+            label: "{{ network.name }}"
+            loop_var: network
+
+        - name: "provision pod"
+          containers.podman.podman_pod:
+            name: "{{ pod.name }}"
+            add_host: "{{ pod.host_map | default(omit) }}"
+            network: "{{ pod.network }}"
+            publish: "{{ pod.port_map | default(omit)}}"
+            state: started
+          loop: "{{ pods }}"
+          loop_control:
+            label: "{{ pod.name }}"
+            loop_var: pod
+
+      vars:
+        ansible_ssh_user: "{{ podman.user }}"
+        ansible_become: false
+
+  when: >
+    ansible_distribution == "RedHat" or
+    ansible_distribution == "Rocky"
+
+...

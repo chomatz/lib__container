@@ -1,0 +1,42 @@
+---
+
+- name: ensure tasks run only on selected os releases
+  block:
+
+    - name: create deployment directory
+      ansible.builtin.file:
+        path: "{{ pod_base }}"
+        state: directory
+        owner: "{{ podman.user }}"
+        group: "{{ podman.user }}"
+      when:
+        - container.volumes is not defined
+        - environments is defined
+
+    - name: upload environment file(s)
+      ansible.builtin.copy:
+        dest: "{{ environment.file }}"
+        content: "{{ environment.data}}"
+        owner: "{{ podman.user }}"
+        group: "{{ podman.user }}"
+        mode: "0640"
+      loop: "{{ environments }}"
+      loop_control:
+        label: environment.file
+        loop_var: environment
+      when: environments is defined
+
+    - name: loop over container volume(s)
+      ansible.builtin.include_tasks:
+        file: loop__storage_setup.yml
+      loop: "{{ container.volumes }}"
+      loop_control:
+        label: "{{ pod_base }}/{{ volume.path }}"
+        loop_var: volume
+      when: container.volumes is defined
+
+  when: >
+    ansible_distribution == "RedHat" or
+    ansible_distribution == "Rocky"
+
+...

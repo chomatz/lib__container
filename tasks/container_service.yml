@@ -1,0 +1,71 @@
+---
+
+- name: ensure tasks run only on selected os releases
+  block:
+
+    - name: ensure tasks run only when container.volumes is defined
+      block:
+
+        - name: initialize mountpoint list
+          ansible.builtin.set_fact:
+            mountpoints: []
+
+        - name: assemble container mountpoint(s)
+          ansible.builtin.include_tasks:
+            file: loop__mount_assembly.yml
+          loop: "{{ container.volumes }}"
+          loop_control:
+            label: "{{ pod_base }}/{{ volume.path }}"
+            loop_var: volume
+
+      when: container.volumes is defined
+
+    - name: "ensure tasks run as {{ podman.user }}"
+      block:
+
+        - name: "stop service container-{{ container.name }}"
+          ansible.builtin.systemd:
+            name: "container-{{ container.name }}"
+            scope: user
+            daemon_reload: true
+            state: stopped
+            enabled: "{{ container.autostart }}"
+          register: container_service
+          failed_when:
+            - container_service is failed
+            - "'Could not find the requested service' not in container_service.msg"
+
+        - name: "provision service container-{{ container.name }}"
+          containers.podman.podman_container:
+            name: "{{ container.name }}"
+            image: "{{ container.image }}"
+            state: stopped
+            rm: true
+            expose: "{{ container.expose | default(omit) }}"
+            env_file: "{{ container.env_conf | default(omit) }}"
+            volume: "{{ mountpoints | default(omit) }}"
+            pod: "{{ container.pod }}"
+            entrypoint: "{{ container.entrypoint | default(omit) | string }}"
+            command: "{{ container.command | default(omit) | string }}"
+            generate_systemd:
+              path: "~/.config/systemd/user/"
+              new: true
+              restart_policy: "{{ container.keepalive }}"
+
+        - name: "start service for container-{{ container.name }}"
+          ansible.builtin.systemd:
+            name: "container-{{ container.name }}"
+            scope: user
+            daemon_reload: true
+            state: started
+            enabled: "{{ container.autostart }}"
+
+      vars:
+        ansible_ssh_user: "{{ podman.user }}"
+        ansible_become: false
+
+  when: >
+    ansible_distribution == "RedHat" or
+    ansible_distribution == "Rocky"
+
+...

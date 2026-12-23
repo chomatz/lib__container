@@ -1,0 +1,108 @@
+---
+
+- name: "ensure tasks run as {{ podman.user }}"
+  block:
+
+    - name: "ensure tasks run only when volume.user and volume.group are both defined"
+      block:
+
+        - name: "fetch user id(s) from {{ container.image }}"
+          containers.podman.podman_container:
+            name: "delete_me"
+            image: "{{ container.image }}"
+            entrypoint: id
+            command: "-u"
+            state: started
+            attach: stdout
+            user: "{{ volume.user }}:{{ volume.group }}"
+            rm: true
+          register: image_uid
+          changed_when: false
+
+        - name: display fetched uid(s)
+          ansible.builtin.debug:
+            msg: "{{ image_uid.stdout | trim }}"
+            verbosity: 1
+
+        - name: "fetch group id(s) from {{ container.image }}"
+          containers.podman.podman_container:
+            name: "delete_me"
+            image: "{{ container.image }}"
+            entrypoint: id
+            command: "-g"
+            state: started
+            attach: stdout
+            user: "{{ volume.user }}:{{ volume.group }}"
+            rm: true
+          register: image_gid
+          changed_when: false
+
+        - name: display fetched gid(s)
+          ansible.builtin.debug:
+            msg: "{{ image_gid.stdout | trim }}"
+            verbosity: 1
+
+      when:
+        - volume.user is defined
+        - volume.group is defined
+
+  vars:
+    ansible_ssh_user: "{{ podman.user }}"
+    ansible_become: false
+
+- name: "create persistent storage {{ pod_base }}/{{ volume.path }}"
+  ansible.builtin.file:
+    path: "{{ pod_base }}/{{ volume.path }}"
+    state: directory
+    owner: "{{ podman.user }}"
+    group: "{{ podman.user }}"
+    recurse: true
+  when:
+    - volume.type == "relative"
+    - volume.isdir
+
+- name: "create persistent storage {{ volume.path }}"
+  ansible.builtin.file:
+    path: "{{ volume.path }}"
+    state: directory
+    owner: "{{ podman.user }}"
+    group: "{{ podman.user }}"
+    recurse: true
+  when:
+    - volume.type == "absolute"
+    - volume.isdir
+
+- name: "ensure tasks run as {{ podman.user }}"
+  block:
+
+    # can't get this section to work so it is bypassed
+    - name: "set persistent storage permission(s) for {{ pod_base }}/{{ volume.path }}"
+      ansible.builtin.file:
+        path: "{{ pod_base }}/{{ volume.path }}"
+        state: directory
+        owner: "{{ volume.user }}"
+        group: "{{ volume.group }}"
+      become_method: containers.podman.podman_unshare
+      become: true
+      when: false
+
+    # this is the alternative work-around for relative paths
+    - name: "set persistent storage permission(s) for {{ pod_base }}/{{ volume.path }}"
+      ansible.builtin.shell:
+        cmd: "podman unshare chown -R {{ image_uid.stdout | trim }}:{{ image_gid.stdout | trim }} {{ pod_base }}/{{ volume.path }}"
+      when: volume.type == "relative"
+
+    # this is the alternative work-around for absolute paths
+    - name: "set persistent storage permission(s) for {{ volume.path }}"
+      ansible.builtin.shell:
+        cmd: "podman unshare chown -R {{ image_uid.stdout | trim }}:{{ image_gid.stdout | trim }} {{ volume.path }}"
+      when: volume.type == "absolute"
+
+  when:
+    - image_uid.stdout is defined
+    - image_gid.stdout is defined
+  vars:
+    ansible_ssh_user: "{{ podman.user }}"
+    ansible_become: false
+
+...
